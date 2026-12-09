@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { handleApi } from '../server/app';
+import { handleApi } from '../server/app.js';
 
 /**
  * Minimal shapes for the Vercel Node request/response we actually use. Avoids a
@@ -13,9 +13,8 @@ type VercelResponse = ServerResponse & {
 };
 
 /**
- * Vercel serverless catch-all for every `/api/*` request.
- * In production, set TURSO_DATABASE_URL + TURSO_AUTH_TOKEN (Turso) or
- * DATABASE_URL=file:... for a bundled SQLite file.
+ * Single Vercel function targeted by the explicit `/api/:path*` rewrite.
+ * Production requires TURSO_DATABASE_URL + TURSO_AUTH_TOKEN and JWT_SECRET.
  */
 export default async function handler(req: VercelRequest, res: VercelResponse): Promise<void> {
   const url = new URL(req.url ?? '/', 'http://localhost');
@@ -23,6 +22,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
   url.searchParams.forEach((value, key) => {
     query[key] = value;
   });
+  const forwardedPath = req.query?.__path ?? url.searchParams.get('__path');
+  const path =
+    (url.pathname === '/api/index' || url.pathname === '/api') && typeof forwardedPath === 'string'
+      ? `/api/${forwardedPath}`
+      : url.pathname;
+  delete query.__path;
 
   const headers: Record<string, string | undefined> = {};
   for (const [key, value] of Object.entries(req.headers)) {
@@ -31,7 +36,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
 
   const response = await handleApi({
     method: req.method ?? 'GET',
-    path: url.pathname,
+    path,
     query,
     body: req.body,
     headers,

@@ -1,7 +1,7 @@
-import { requireAdmin } from '../authz';
-import { all, count, run } from '../db';
-import type { ApiRequest, Router } from '../http';
-import { uuid } from '../util';
+import { requireAdmin } from '../authz.js';
+import { all, count, run } from '../db.js';
+import type { ApiRequest, Router } from '../http.js';
+import { uuid } from '../util.js';
 
 export function registerLogRoutes(router: Router) {
   router.get('/logs', async (req: ApiRequest) => {

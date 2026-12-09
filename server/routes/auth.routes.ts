@@ -1,7 +1,7 @@
-import { hashPassword, signToken, verifyPassword } from '../auth';
-import { batch, one } from '../db';
-import { ApiError, type ApiRequest, type Router, requireUser } from '../http';
-import { nowIso, uuid } from '../util';
+import { hashPassword, signToken, verifyPassword } from '../auth.js';
+import { batch, one } from '../db.js';
+import { ApiError, type ApiRequest, type Router, requireUser } from '../http.js';
+import { nowIso, uuid } from '../util.js';
 
 interface AuthUserRow {
   id: string;

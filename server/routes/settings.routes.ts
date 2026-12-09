@@ -1,8 +1,8 @@
-import { requireAdmin } from '../authz';
-import { all, count, getClient, run } from '../db';
-import { ApiError, type ApiRequest, type Router, requireUser } from '../http';
-import { exportSql } from '../sql-export';
-import { coerceBooleansAll, nowIso, safeIdentifier } from '../util';
+import { requireAdmin } from '../authz.js';
+import { all, count, getClient, run } from '../db.js';
+import { ApiError, type ApiRequest, type Router, requireUser } from '../http.js';
+import { exportSql } from '../sql-export.js';
+import { coerceBooleansAll, nowIso, safeIdentifier } from '../util.js';
 
 export function registerSettingsRoutes(router: Router) {
   // Unauthenticated callers only see public settings; authenticated users see all.

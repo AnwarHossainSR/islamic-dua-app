@@ -82,6 +82,11 @@ Remove `DATABASE_URL` from production. A shell-provided `DATABASE_URL` has
 priority, allowing an explicit local target even when `.env` contains Turso
 variables. Production rejects local-file databases. Vercel packages the schema
 through `vercel.json` and serves `/api/*` with the included Node handler.
+The handler is `api/index.ts`; an explicit rewrite forwards nested API routes.
+Backend relative imports use `.js` extensions so Vercel's compiled Node ESM
+output can resolve them. Vercel uses Node.js 22.x as declared in `package.json`.
+Local `.env` changes are not deployed automatically: configure production
+variables in Vercel Project Settings and redeploy after changing them.
 `npm run preview` serves static frontend output; use `npm run dev` for local API work.
 
 Keep `JWT_SECRET` stable if you want previously issued sessions to survive.

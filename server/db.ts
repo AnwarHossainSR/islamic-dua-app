@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { type Client, createClient, type InValue } from '@libsql/client';
-import { resolveDatabaseConfig } from './database-config';
+import { resolveDatabaseConfig } from './database-config.js';
 
 /**
  * A single libSQL client is reused across serverless invocations.

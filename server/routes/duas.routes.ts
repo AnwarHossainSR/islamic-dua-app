@@ -1,7 +1,7 @@
-import { requirePermission } from '../authz';
-import { all, one, run } from '../db';
-import { ApiError, type ApiRequest, type RouteParams, type Router } from '../http';
-import { coerceBooleans, coerceBooleansAll, fromBool, nowMs, uuid } from '../util';
+import { requirePermission } from '../authz.js';
+import { all, one, run } from '../db.js';
+import { ApiError, type ApiRequest, type RouteParams, type Router } from '../http.js';
+import { coerceBooleans, coerceBooleansAll, fromBool, nowMs, uuid } from '../util.js';
 
 const DUA_BOOLS = ['is_important', 'is_active'];
 const CAT_BOOLS = ['is_active'];

@@ -1,9 +1,9 @@
 import { randomBytes } from 'node:crypto';
-import { hashPassword } from '../auth';
-import { requireAdmin, requireSuperAdmin } from '../authz';
-import { all, one, run } from '../db';
-import { ApiError, type ApiRequest, type Router } from '../http';
-import { coerceBooleansAll, nowIso, uuid } from '../util';
+import { hashPassword } from '../auth.js';
+import { requireAdmin, requireSuperAdmin } from '../authz.js';
+import { all, one, run } from '../db.js';
+import { ApiError, type ApiRequest, type Router } from '../http.js';
+import { coerceBooleansAll, nowIso, uuid } from '../util.js';
 
 export function registerUserRoutes(router: Router) {
   router.get('/users', async (req: ApiRequest) => {

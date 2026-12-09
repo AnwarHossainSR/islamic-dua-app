@@ -1,6 +1,6 @@
-import { getClient } from './db';
-import { ApiError, type ApiRequest, requireUser } from './http';
-import { nowIso, uuid } from './util';
+import { getClient } from './db.js';
+import { ApiError, type ApiRequest, requireUser } from './http.js';
+import { nowIso, uuid } from './util.js';
 
 export async function completeProgress(req: ApiRequest, progressId: string) {
   const user = requireUser(req);

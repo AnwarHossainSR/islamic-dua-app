@@ -1,6 +1,10 @@
 {
-  "functions": { "api/[...path].ts": { "includeFiles": "server/schema.sql" } },
+  "functions": { "api/index.ts": { "includeFiles": "server/schema.sql" } },
   "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "/api/index?__path=:path*"
+    },
     {
       "source": "/((?!api/).*)",
       "destination": "/"

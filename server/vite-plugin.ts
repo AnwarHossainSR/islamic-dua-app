@@ -1,5 +1,5 @@
 import type { Connect, Plugin } from 'vite';
-import { handleApi } from './app';
+import { handleApi } from './app.js';
 
 /**
  * Vite dev-server middleware that serves the same `/api/*` handlers used by the

@@ -1,7 +1,7 @@
-import { requireAdmin, requireSelfOrAdmin } from '../authz';
-import { all, one, run } from '../db';
-import { ApiError, type ApiRequest, type Router, requireUser } from '../http';
-import { coerceBooleans, uuid } from '../util';
+import { requireAdmin, requireSelfOrAdmin } from '../authz.js';
+import { all, one, run } from '../db.js';
+import { ApiError, type ApiRequest, type Router, requireUser } from '../http.js';
+import { coerceBooleans, uuid } from '../util.js';
 
 const ROLES = ['user', 'editor', 'admin', 'super_admin'];
 

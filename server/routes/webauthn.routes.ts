@@ -6,10 +6,10 @@ import {
   verifyAuthenticationResponse,
   verifyRegistrationResponse,
 } from '@simplewebauthn/server';
-import { signToken } from '../auth';
-import { all, one, run } from '../db';
-import { ApiError, type Router, requireUser } from '../http';
-import { nowIso, uuid } from '../util';
+import { signToken } from '../auth.js';
+import { all, one, run } from '../db.js';
+import { ApiError, type Router, requireUser } from '../http.js';
+import { nowIso, uuid } from '../util.js';
 
 function relyingParty() {
   if ((process.env.NODE_ENV === 'production' || process.env.VERCEL) && !process.env.WEBAUTHN_ORIGIN)

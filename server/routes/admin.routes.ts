@@ -1,7 +1,7 @@
-import { requireAdmin, requireSuperAdmin } from '../authz';
-import { all, one, run } from '../db';
-import { ApiError, type ApiRequest, type Router } from '../http';
-import { coerceBooleansAll, nowIso } from '../util';
+import { requireAdmin, requireSuperAdmin } from '../authz.js';
+import { all, one, run } from '../db.js';
+import { ApiError, type ApiRequest, type Router } from '../http.js';
+import { coerceBooleansAll, nowIso } from '../util.js';
 
 export function registerAdminRoutes(router: Router) {
   router.get('/admin/users', async (req: ApiRequest) => {

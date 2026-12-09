@@ -1,7 +1,7 @@
 import OpenAI from 'openai';
-import { all, one, run } from '../db';
-import { ApiError, type ApiRequest, type Router, requireUser } from '../http';
-import { nowMs, uuid } from '../util';
+import { all, one, run } from '../db.js';
+import { ApiError, type ApiRequest, type Router, requireUser } from '../http.js';
+import { nowMs, uuid } from '../util.js';
 
 export function registerAiRoutes(router: Router) {
   router.get('/ai/status', (req) => {

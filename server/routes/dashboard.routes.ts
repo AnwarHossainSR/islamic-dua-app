@@ -1,6 +1,6 @@
-import { requireSelfOrAdmin } from '../authz';
-import { all, count } from '../db';
-import { type ApiRequest, type Router, requireUser } from '../http';
+import { requireSelfOrAdmin } from '../authz.js';
+import { all, count } from '../db.js';
+import { type ApiRequest, type Router, requireUser } from '../http.js';
 
 function bdToday(): string {
   const now = new Date();

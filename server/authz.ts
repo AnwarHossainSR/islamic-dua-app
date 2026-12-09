@@ -1,6 +1,6 @@
-import type { AuthUser } from './auth';
-import { one } from './db';
-import { ApiError, type ApiRequest, requireUser } from './http';
+import type { AuthUser } from './auth.js';
+import { one } from './db.js';
+import { ApiError, type ApiRequest, requireUser } from './http.js';
 
 const ADMIN_ROLES = new Set(['admin', 'super_admin']);
 

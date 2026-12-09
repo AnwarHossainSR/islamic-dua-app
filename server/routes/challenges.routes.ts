@@ -1,8 +1,8 @@
-import { requirePermission } from '../authz';
-import { completeProgress } from '../challenge-completion';
-import { all, batch, getClient, one, run } from '../db';
-import { ApiError, type ApiRequest, type RouteParams, type Router, requireUser } from '../http';
-import { coerceBooleans, coerceBooleansAll, uuid } from '../util';
+import { requirePermission } from '../authz.js';
+import { completeProgress } from '../challenge-completion.js';
+import { all, batch, getClient, one, run } from '../db.js';
+import { ApiError, type ApiRequest, type RouteParams, type Router, requireUser } from '../http.js';
+import { coerceBooleans, coerceBooleansAll, uuid } from '../util.js';
 
 const CHALLENGE_BOOLS = ['is_active', 'is_featured'];
 const PROGRESS_BOOLS = ['daily_reminder_enabled'];

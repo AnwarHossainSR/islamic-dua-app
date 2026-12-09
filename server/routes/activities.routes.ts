@@ -1,7 +1,7 @@
-import { requireSelfOrAdmin } from '../authz';
-import { all, batch, one } from '../db';
-import { ApiError, type ApiRequest, type Router, requireUser } from '../http';
-import { coerceBooleansAll, nowIso, uuid } from '../util';
+import { requireSelfOrAdmin } from '../authz.js';
+import { all, batch, one } from '../db.js';
+import { ApiError, type ApiRequest, type Router, requireUser } from '../http.js';
+import { coerceBooleansAll, nowIso, uuid } from '../util.js';
 
 export function registerActivityRoutes(router: Router) {
   // Current user's recent daily logs with challenge title/icon.

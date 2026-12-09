@@ -20,7 +20,7 @@ The app used to talk to Supabase directly from the browser. It now ships with
 its own backend so the database is never exposed to the client:
 
 - `server/` — framework-agnostic API (libSQL client, JWT auth, route handlers).
-  The same handlers run both as a **Vercel serverless function** (`api/[...path].ts`)
+  The same handlers run both as a **Vercel serverless function** (`api/index.ts`)
   and as **Vite dev middleware** (`server/vite-plugin.ts`), so `npm run dev`
   needs no external services.
 - `src/lib/api/http.ts` + `src/lib/auth/session.ts` — the client HTTP + session

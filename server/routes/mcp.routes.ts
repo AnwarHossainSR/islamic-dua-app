@@ -1,5 +1,5 @@
-import { all, one } from '../db';
-import { ApiError, type ApiRequest, type Router, requireUser } from '../http';
+import { all, one } from '../db.js';
+import { ApiError, type ApiRequest, type Router, requireUser } from '../http.js';
 
 /**
  * Server-side execution of the AI database-chat "MCP" tools. All queries are

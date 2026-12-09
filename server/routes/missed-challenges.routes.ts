@@ -1,7 +1,7 @@
-import { requireSelfOrAdmin } from '../authz';
-import { all, count, one, run } from '../db';
-import { type ApiRequest, type Router, requireUser } from '../http';
-import { uuid } from '../util';
+import { requireSelfOrAdmin } from '../authz.js';
+import { all, count, one, run } from '../db.js';
+import { type ApiRequest, type Router, requireUser } from '../http.js';
+import { uuid } from '../util.js';
 
 export function registerMissedChallengeRoutes(router: Router) {
   router.get('/missed-challenges/user/:userId', async (req: ApiRequest, params) => {

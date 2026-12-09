@@ -23,39 +23,49 @@ admin by setting `ADMIN_EMAIL` and `ADMIN_PASSWORD` and running setup again.
 Do not use a public demo password. Signup requires at least 8 characters and
 at most 72 UTF-8 bytes. Email/password auth does not send verification or reset emails.
 
-## Export one SQL file
+## Prepare one database file for upload
 
-Stop local writes while preparing the migration. With the local database selected:
+With the local database selected, prepare a consistent upload snapshot:
 
 ```powershell
 npm run db:setup
-npm run db:export
+npm run db:prepare-upload
 ```
 
-Output: `data/turso-import.sql`. To choose another output path:
+Upload **only `data/turso-upload.db`** to Turso's database upload/import.
+It contains schema, seed content, settings, permissions and existing accounts.
+The preparation script checks integrity and foreign keys, enables WAL mode,
+checkpoints pending WAL data into the main file, closes the database and verifies
+its WAL header. No separate `.sql`, `-wal` or `-shm` file is needed for this snapshot.
+The source `data/local.db` remains your development database.
+
+Preparation refuses to overwrite an existing upload. For a later snapshot:
 
 ```powershell
-npm run db:export -- data/turso-import-next.sql
+npm run db:prepare-upload -- data/turso-upload-next.db
 ```
 
-Export refuses to overwrite an existing output. The file contains schema,
-indexes, baseline data and all existing application rows, including accounts
-and password hashes. It excludes temporary passkey challenges. Keep it private.
-Export is a consistent database snapshot. It is not a PostgreSQL/Supabase export.
+Keep database files and `data/admin-credentials.txt` private. The latter holds
+the generated initial admin login; never upload it to Turso or commit it.
+The upload includes bcrypt hashes, not plaintext passwords, and excludes pending
+passkey challenges. Older duplicate SQL dumps and obsolete Supabase SQL scripts
+were removed; a private recovery archive is in `.local-backups/sql-before-upload-cleanup.zip`.
+Keep `server/schema.sql`: local setup and runtime require it.
 
 ## Import and deploy
 
-Import the SQL file into a **new, empty Turso database**. Do not run the old
-`complete-database-schema-part*.sql` files: those target PostgreSQL/Supabase.
-With the Turso CLI, PowerShell can pipe the UTF-8 file into the database shell:
+Upload `data/turso-upload.db` through Turso's database import flow, or create
+a database using the Turso CLI:
 
 ```powershell
-Get-Content -Raw -Encoding utf8 .\data\turso-import.sql | turso db shell YOUR_DATABASE_NAME
+turso db import .\data\turso-upload.db
 ```
 
-Ensure your shell sends UTF-8 (PowerShell 7 defaults to UTF-8). An alternative
-is importing the local `data/local.db` file when creating a Turso database.
+Do not send a `.sql` text file to the binary database upload endpoint.
 See [Turso import guide](https://turso.tech/blog/migrating-and-importing-sqlite-to-turso-just-got-easier).
+
+Optional SQL backups remain available through `npm run db:export` and the app's
+backup feature. SQL text must be executed through a SQL shell, not binary upload.
 
 Set these **server-side** production variables:
 

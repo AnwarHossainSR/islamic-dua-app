@@ -71,7 +71,7 @@ test('regular users cannot edit shared content or access admin data', async () =
   assert.equal((await api('GET', '/challenges')).status, 401);
 });
 test('first activity count creates personal stats, retries accumulate, invalid counts rejected', async () => {
-  const activity = await one<any>('SELECT id FROM activity_stats LIMIT 1');
+  const activity = await one<any>("SELECT id FROM activity_stats WHERE unique_slug = 'istighfar'");
   assert.equal(
     (await api('POST', `/activities/${activity.id}/count`, { count: 5 }, user.token)).status,
     200

@@ -1,8 +1,33 @@
 import { all, one, run } from '../db';
 import { ApiError, type ApiRequest, type Router, requireUser } from '../http';
 import { nowMs, uuid } from '../util';
+import OpenAI from 'openai';
 
 export function registerAiRoutes(router: Router) {
+  router.get('/ai/status', (req) => {
+    requireUser(req);
+    return { available: Boolean(process.env.OPENAI_API_KEY) };
+  });
+  router.post('/ai/completions', async (req) => {
+    requireUser(req);
+    if (!process.env.OPENAI_API_KEY) throw new ApiError(503, 'AI is not configured');
+    const b = (req.body ?? {}) as OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming;
+    if (!Array.isArray(b.messages) || b.messages.length > 50 || JSON.stringify(b).length > 100000)
+      throw new ApiError(400, 'Invalid AI request');
+    try {
+      const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+      return await client.chat.completions.create({
+        model: 'gpt-4o-mini',
+        messages: b.messages,
+        tools: b.tools,
+        tool_choice: b.tools?.length ? 'auto' : undefined,
+        max_tokens: 800,
+        temperature: 0.7,
+      });
+    } catch {
+      throw new ApiError(502, 'AI request failed; please try again');
+    }
+  });
   router.post('/ai/sessions', async (req: ApiRequest) => {
     const user = requireUser(req);
     const { title, chatMode } = (req.body ?? {}) as {
@@ -28,6 +53,12 @@ export function registerAiRoutes(router: Router) {
 
   router.get('/ai/sessions/:sessionId/messages', async (req: ApiRequest, params) => {
     const user = requireUser(req);
+    const owner = await one<{ user_id: string }>(
+      'SELECT user_id FROM ai_chat_sessions WHERE id = ?',
+      [params.sessionId]
+    );
+    if (!owner) throw new ApiError(404, 'Session not found');
+    if (owner.user_id !== user.id) throw new ApiError(403, 'Forbidden');
     return all(
       'SELECT * FROM ai_chat_messages WHERE session_id = ? AND user_id = ? ORDER BY created_at ASC',
       [params.sessionId, user.id]
@@ -36,6 +67,12 @@ export function registerAiRoutes(router: Router) {
 
   router.post('/ai/sessions/:sessionId/messages', async (req: ApiRequest, params) => {
     const user = requireUser(req);
+    const owner = await one<{ user_id: string }>(
+      'SELECT user_id FROM ai_chat_sessions WHERE id = ?',
+      [params.sessionId]
+    );
+    if (!owner) throw new ApiError(404, 'Session not found');
+    if (owner.user_id !== user.id) throw new ApiError(403, 'Forbidden');
     const { role, content, metadata } = (req.body ?? {}) as {
       role?: 'user' | 'assistant';
       content?: string;

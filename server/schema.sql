@@ -252,6 +252,14 @@ CREATE TABLE IF NOT EXISTS webauthn_credentials (
 );
 
 -- API Logs
+CREATE TABLE IF NOT EXISTS webauthn_challenges (
+  id TEXT PRIMARY KEY,
+  user_id TEXT,
+  purpose TEXT NOT NULL,
+  challenge TEXT NOT NULL,
+  expires_at INTEGER NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS api_logs (
   id TEXT PRIMARY KEY,
   level TEXT NOT NULL,

@@ -8,30 +8,15 @@
  *   TURSO_DATABASE_URL=libsql://... TURSO_AUTH_TOKEN=... node scripts/db-setup.mjs
  */
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createClient } from '@libsql/client';
 import bcrypt from 'bcryptjs';
+import { resolveDatabaseConfig } from '../server/database-config.ts';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const root = join(__dirname, '..');
-
-function resolveConfig() {
-  if (process.env.TURSO_DATABASE_URL) {
-    return {
-      url: process.env.TURSO_DATABASE_URL,
-      authToken: process.env.TURSO_AUTH_TOKEN,
-    };
-  }
-  const url = process.env.DATABASE_URL || 'file:./data/local.db';
-  if (url.startsWith('file:')) {
-    // Ensure the directory exists for the local SQLite file.
-    const filePath = url.replace(/^file:/, '');
-    mkdirSync(dirname(join(root, filePath)), { recursive: true });
-  }
-  return { url };
-}
 
 /** Split a SQL file into executable statements, stripping `--` comment lines. */
 function splitStatements(sql) {
@@ -47,7 +32,7 @@ function splitStatements(sql) {
     .filter((s) => s.length > 0);
 }
 
-const config = resolveConfig();
+const config = resolveDatabaseConfig();
 const db = createClient(config);
 
 async function applySchema() {
@@ -78,7 +63,7 @@ async function seed() {
     await db.execute({
       sql: `INSERT OR IGNORE INTO dua_categories (id, name_bn, name_en, description, icon, color, is_active, created_at)
             VALUES (?, ?, ?, ?, ?, ?, 1, ?)`,
-      args: [randomUUID(), c.name_bn, c.name_en, null, c.icon, c.color, now],
+      args: [`seed-category-${c.slug}`, c.name_bn, c.name_en, null, c.icon, c.color, now],
     });
   }
 
@@ -232,7 +217,17 @@ async function seed() {
     await db.execute({
       sql: `INSERT OR IGNORE INTO duas (id, title_bn, title_en, dua_text_ar, translation_bn, category, is_important, is_active, created_at, updated_at)
             VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
-      args: [randomUUID(), titleBn, titleEn, ar, transBn, category, important, nowMs, nowMs],
+      args: [
+        `seed-dua-${sampleDuas.findIndex((d) => d[1] === titleEn)}`,
+        titleBn,
+        titleEn,
+        ar,
+        transBn,
+        category,
+        important,
+        nowMs,
+        nowMs,
+      ],
     });
   }
 
@@ -243,7 +238,7 @@ async function seed() {
              difficulty_level, icon, color, display_order, is_active, is_featured, created_at, updated_at)
           VALUES (?, ?, ?, ?, ?, ?, ?, 'easy', ?, ?, 1, 1, 1, ?, ?)`,
     args: [
-      randomUUID(),
+      'seed-challenge-istighfar',
       '২১ দিন ইস্তেগফার চ্যালেঞ্জ',
       '21 Days Istighfar Challenge',
       'أَسْتَغْفِرُ اللَّهَ',
@@ -257,8 +252,13 @@ async function seed() {
     ],
   });
 
+  // Link seeded challenge to its activity so completion updates dashboard totals.
+  await db.execute(`INSERT OR IGNORE INTO challenge_activity_mapping (id, challenge_id, activity_stat_id)
+    SELECT 'seed-mapping-istighfar', c.id, a.id FROM challenge_templates c, activity_stats a
+    WHERE c.id = 'seed-challenge-istighfar' AND a.unique_slug = 'istighfar'`);
+
   // Optional demo admin user (only when ADMIN_EMAIL + ADMIN_PASSWORD provided)
-  const adminEmail = process.env.ADMIN_EMAIL;
+  const adminEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
   const adminPassword = process.env.ADMIN_PASSWORD;
   if (adminEmail && adminPassword) {
     const existing = await db.execute({
@@ -287,5 +287,10 @@ async function seed() {
   console.log('✓ Seed complete');
 }
 
-await applySchema();
-await seed();
+try {
+  await db.execute('PRAGMA foreign_keys = ON');
+  await applySchema();
+  await seed();
+} finally {
+  db.close();
+}

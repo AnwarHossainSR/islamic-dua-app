@@ -1,5 +1,5 @@
 import { requireSelfOrAdmin } from '../authz';
-import { all, count, one } from '../db';
+import { all, count } from '../db';
 import { type ApiRequest, type Router, requireUser } from '../http';
 
 function bdToday(): string {
@@ -59,7 +59,9 @@ export function registerDashboardRoutes(router: Router) {
     const totalActivities = await count('SELECT count(*) AS c FROM activity_stats');
     const activities = await all<{ total_count: number }>('SELECT total_count FROM activity_stats');
     const totalCompletions = activities.reduce((sum, a) => sum + Number(a.total_count || 0), 0);
-    const totalActiveUsers = await count('SELECT count(*) AS c FROM user_activity_stats');
+    const totalActiveUsers = await count(
+      'SELECT count(DISTINCT user_id) AS c FROM user_activity_stats'
+    );
     const activeChallenges = await count(
       'SELECT count(*) AS c FROM challenge_templates WHERE is_active = 1'
     );

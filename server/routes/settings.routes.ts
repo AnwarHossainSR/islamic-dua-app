@@ -1,26 +1,8 @@
 import { requireAdmin } from '../authz';
-import { all, count, one, run } from '../db';
-import { ApiError, type ApiRequest, type Router } from '../http';
+import { all, count, run, getClient } from '../db';
+import { exportSql } from '../sql-export';
+import { ApiError, type ApiRequest, type Router, requireUser } from '../http';
 import { coerceBooleansAll, nowIso, safeIdentifier } from '../util';
-
-const BACKUP_TABLES = [
-  'permissions',
-  'role_permissions',
-  'admin_users',
-  'app_settings',
-  'user_settings',
-  'dua_categories',
-  'duas',
-  'activity_stats',
-  'challenge_templates',
-  'user_activity_stats',
-  'challenge_activity_mapping',
-  'user_challenge_progress',
-  'user_challenge_daily_logs',
-  'user_missed_challenges',
-  'notifications',
-  'api_logs',
-];
 
 export function registerSettingsRoutes(router: Router) {
   // Unauthenticated callers only see public settings; authenticated users see all.
@@ -61,13 +43,19 @@ export function registerSettingsRoutes(router: Router) {
   });
 
   router.get('/settings/credentials', async (req: ApiRequest) => {
-    await requireAdmin(req);
-    return all('SELECT * FROM webauthn_credentials ORDER BY created_at DESC');
+    const user = requireUser(req);
+    return all(
+      'SELECT id, credential_id, device_name, created_at, last_used_at FROM webauthn_credentials WHERE user_id = ? ORDER BY created_at DESC',
+      [user.id]
+    );
   });
 
   router.delete('/settings/credentials/:credentialId', async (req: ApiRequest, params) => {
-    await requireAdmin(req);
-    await run('DELETE FROM webauthn_credentials WHERE credential_id = ?', [params.credentialId]);
+    const user = requireUser(req);
+    await run('DELETE FROM webauthn_credentials WHERE credential_id = ? AND user_id = ?', [
+      params.credentialId,
+      user.id,
+    ]);
     return { success: true };
   });
 
@@ -81,39 +69,14 @@ export function registerSettingsRoutes(router: Router) {
 
   router.post('/settings/backups', async (req: ApiRequest) => {
     await requireAdmin(req);
-    let sql = '-- Islamic Dua App Database Backup\n';
-    sql += `-- Generated on: ${new Date().toISOString()}\n\n`;
-    for (const table of BACKUP_TABLES) {
-      let rows: Record<string, unknown>[] = [];
-      try {
-        rows = await all<Record<string, unknown>>(`SELECT * FROM ${safeIdentifier(table)}`);
-      } catch {
-        continue;
-      }
-      if (rows.length === 0) continue;
-      const columns = Object.keys(rows[0]);
-      sql += `\n-- Data for table ${table}\n`;
-      sql += `INSERT INTO "${table}" (${columns.map((c) => `"${c}"`).join(', ')}) VALUES\n`;
-      sql += `${rows
-        .map((row) => {
-          const vals = columns
-            .map((col) => {
-              const val = row[col];
-              if (val === null || val === undefined) return 'NULL';
-              if (typeof val === 'number') return String(val);
-              return `'${String(val).replace(/'/g, "''")}'`;
-            })
-            .join(', ');
-          return `  (${vals})`;
-        })
-        .join(',\n')};\n`;
-    }
+    const sql = await exportSql(getClient());
     const filename = `islamic-dua-app-backup-${new Date().toISOString().replace(/[:.]/g, '-')}.sql`;
     return { filename, content: sql };
   });
 
   router.post('/settings/optimize', async (req: ApiRequest) => {
     await requireAdmin(req);
+    await run('PRAGMA optimize');
     return { success: true };
   });
 

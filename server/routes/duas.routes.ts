@@ -1,5 +1,6 @@
 import { all, one, run } from '../db';
-import { ApiError, type ApiRequest, type RouteParams, type Router, requireUser } from '../http';
+import { requirePermission } from '../authz';
+import { ApiError, type ApiRequest, type RouteParams, type Router } from '../http';
 import { coerceBooleans, coerceBooleansAll, fromBool, nowMs, uuid } from '../util';
 
 const DUA_BOOLS = ['is_important', 'is_active'];
@@ -76,7 +77,7 @@ export function registerDuaRoutes(router: Router) {
   });
 
   router.post('/duas', async (req: ApiRequest) => {
-    const user = requireUser(req);
+    const user = await requirePermission(req, 'duas.write');
     const d = (req.body ?? {}) as Record<string, unknown>;
     const id = uuid();
     const now = nowMs();
@@ -111,7 +112,7 @@ export function registerDuaRoutes(router: Router) {
   });
 
   router.put('/duas/:id', async (req: ApiRequest, params: RouteParams) => {
-    requireUser(req);
+    await requirePermission(req, 'duas.write');
     const d = (req.body ?? {}) as Record<string, unknown>;
     const allowed = [
       'title_bn',
@@ -148,7 +149,7 @@ export function registerDuaRoutes(router: Router) {
   });
 
   router.delete('/duas/:id', async (req: ApiRequest, params: RouteParams) => {
-    requireUser(req);
+    await requirePermission(req, 'duas.delete');
     await run('UPDATE duas SET is_active = 0, updated_at = ? WHERE id = ?', [nowMs(), params.id]);
     return { success: true };
   });

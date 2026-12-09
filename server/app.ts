@@ -1,5 +1,5 @@
 import { userFromAuthHeader } from './auth';
-import { ensureSchema } from './db';
+import { ensureSchema, one } from './db';
 import { ApiError, type ApiRequest, type ApiResponse, Router } from './http';
 import { registerActivityRoutes } from './routes/activities.routes';
 import { registerAdminRoutes } from './routes/admin.routes';
@@ -14,6 +14,7 @@ import { registerMissedChallengeRoutes } from './routes/missed-challenges.routes
 import { registerPermissionRoutes } from './routes/permissions.routes';
 import { registerSettingsRoutes } from './routes/settings.routes';
 import { registerUserRoutes } from './routes/users.routes';
+import { registerWebauthnRoutes } from './routes/webauthn.routes';
 
 const router = new Router();
 registerAuthRoutes(router);
@@ -29,6 +30,7 @@ registerLogRoutes(router);
 registerAdminRoutes(router);
 registerAiRoutes(router);
 registerMcpRoutes(router);
+registerWebauthnRoutes(router);
 
 export interface RawRequest {
   method: string;
@@ -65,6 +67,8 @@ export async function handleApi(raw: RawRequest): Promise<ApiResponse> {
       headers: raw.headers,
       user: userFromAuthHeader(raw.headers.authorization ?? raw.headers.Authorization),
     };
+    if (req.user && !(await one('SELECT id FROM auth_users WHERE id = ?', [req.user.id])))
+      req.user = null;
 
     const result = await matched.handler(req, matched.params);
     return { status: 200, body: result === undefined ? null : result };
@@ -72,7 +76,12 @@ export async function handleApi(raw: RawRequest): Promise<ApiResponse> {
     if (err instanceof ApiError) {
       return { status: err.status, body: { error: err.message } };
     }
-    const message = err instanceof Error ? err.message : 'Internal server error';
+    const message =
+      process.env.NODE_ENV === 'production'
+        ? 'Internal server error'
+        : err instanceof Error
+          ? err.message
+          : 'Internal server error';
     // eslint-disable-next-line no-console
     console.error('API error:', err);
     return { status: 500, body: { error: message } };

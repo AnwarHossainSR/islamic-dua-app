@@ -37,6 +37,9 @@ both hosting modes:
 
 ## Setup
 
+See [SQLite/Turso migration and SQL export](docs/SQLITE_TURSO.md) for the current
+setup, admin seeding, one-file Turso import, and production environment variables.
+
 1. **Install dependencies**
 
    ```bash

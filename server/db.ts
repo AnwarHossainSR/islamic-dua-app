@@ -1,9 +1,7 @@
-import { mkdirSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { type Client, createClient, type InValue } from '@libsql/client';
-
-const __dirname = dirname(fileURLToPath(import.meta.url));
+import { resolveDatabaseConfig } from './database-config';
 
 /**
  * A single libSQL client is reused across serverless invocations.
@@ -14,24 +12,6 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
  */
 let client: Client | null = null;
 let schemaReady: Promise<void> | null = null;
-
-function resolveConfig(): { url: string; authToken?: string } {
-  const tursoUrl = process.env.TURSO_DATABASE_URL;
-  if (tursoUrl) {
-    return { url: tursoUrl, authToken: process.env.TURSO_AUTH_TOKEN };
-  }
-  const url = process.env.DATABASE_URL || 'file:./data/local.db';
-  // @libsql/client does not create missing parent directories for file URLs,
-  // so ensure it exists before the client opens the database.
-  if (url.startsWith('file:')) {
-    try {
-      mkdirSync(dirname(url.slice('file:'.length)), { recursive: true });
-    } catch {
-      /* best-effort */
-    }
-  }
-  return { url };
-}
 
 /** Split a SQL file into executable statements, stripping `--` comment lines. */
 function splitStatements(sql: string): string[] {
@@ -49,7 +29,7 @@ function splitStatements(sql: string): string[] {
 
 export function getClient(): Client {
   if (!client) {
-    client = createClient(resolveConfig());
+    client = createClient(resolveDatabaseConfig());
   }
   return client;
 }
@@ -63,13 +43,17 @@ export function getClient(): Client {
 export function ensureSchema(): Promise<void> {
   if (!schemaReady) {
     schemaReady = (async () => {
-      const sql = readFileSync(join(__dirname, 'schema.sql'), 'utf8');
+      await getClient().execute('PRAGMA foreign_keys = ON');
+      const sql = readFileSync(join(process.cwd(), 'server', 'schema.sql'), 'utf8');
       const statements = splitStatements(sql);
       await getClient().batch(
         statements.map((s) => ({ sql: s, args: [] })),
         'write'
       );
-    })();
+    })().catch((error) => {
+      schemaReady = null;
+      throw error;
+    });
   }
   return schemaReady;
 }

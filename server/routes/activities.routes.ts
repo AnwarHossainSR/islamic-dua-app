@@ -1,7 +1,7 @@
 import { requireSelfOrAdmin } from '../authz';
-import { all, one, run } from '../db';
-import { type ApiRequest, type Router, requireUser } from '../http';
-import { coerceBooleansAll } from '../util';
+import { all, batch, one } from '../db';
+import { ApiError, type ApiRequest, type Router, requireUser } from '../http';
+import { coerceBooleansAll, uuid, nowIso } from '../util';
 
 export function registerActivityRoutes(router: Router) {
   // Current user's recent daily logs with challenge title/icon.
@@ -100,15 +100,21 @@ export function registerActivityRoutes(router: Router) {
   router.post('/activities/:activityId/count', async (req: ApiRequest, params) => {
     const user = requireUser(req);
     const { count } = (req.body ?? {}) as { count?: number };
-    const c = Number(count) || 0;
-    await run('UPDATE activity_stats SET total_count = total_count + ? WHERE id = ?', [
-      c,
-      params.activityId,
+    const c = Number(count);
+    if (!Number.isSafeInteger(c) || c <= 0)
+      throw new ApiError(400, 'Count must be a positive integer');
+    if (!(await one('SELECT id FROM activity_stats WHERE id = ?', [params.activityId])))
+      throw new ApiError(404, 'Activity not found');
+    await batch([
+      {
+        sql: `INSERT INTO user_activity_stats (id, user_id, activity_stat_id, total_completed, last_completed_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(user_id, activity_stat_id) DO UPDATE SET total_completed = total_completed + excluded.total_completed, last_completed_at = excluded.last_completed_at, updated_at = ?`,
+        args: [uuid(), user.id, params.activityId, c, Date.now(), nowIso()],
+      },
+      {
+        sql: 'UPDATE activity_stats SET total_count = total_count + ?, total_users = (SELECT count(*) FROM user_activity_stats WHERE activity_stat_id = ?), updated_at = ? WHERE id = ?',
+        args: [c, params.activityId, nowIso(), params.activityId],
+      },
     ]);
-    await run(
-      'UPDATE user_activity_stats SET total_completed = total_completed + ? WHERE user_id = ? AND activity_stat_id = ?',
-      [c, user.id, params.activityId]
-    );
     return { success: true };
   });
 }

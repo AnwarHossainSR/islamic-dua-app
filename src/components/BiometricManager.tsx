@@ -6,6 +6,8 @@ import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { Label } from '@/components/ui/Label';
+import { startRegistration } from '@simplewebauthn/browser';
+import { http } from '@/lib/api/http';
 
 interface Credential {
   id: string;
@@ -22,7 +24,26 @@ export function BiometricManager() {
   const [credentials, setCredentials] = useState<Credential[]>([]);
   const [isAdding, setIsAdding] = useState(false);
   const [deviceName, setDeviceName] = useState('');
-  const [loading] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const registerDevice = async () => {
+    setLoading(true);
+    try {
+      const { options, challengeId } = await http.post<{
+        options: Parameters<typeof startRegistration>[0]['optionsJSON'];
+        challengeId: string;
+      }>('/webauthn/register/options');
+      const credential = await startRegistration({ optionsJSON: options });
+      await http.post('/webauthn/register', { credential, challengeId, deviceName });
+      setIsAdding(false);
+      setDeviceName('');
+      await fetchCredentials();
+      toast.success('Device added');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Registration failed');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const fetchCredentials = async () => {
     try {
@@ -101,10 +122,7 @@ export function BiometricManager() {
               />
             </div>
             <div className="flex gap-2">
-              <Button
-                onClick={() => toast.info('WebAuthn registration not implemented')}
-                disabled={loading}
-              >
+              <Button onClick={registerDevice} disabled={loading}>
                 <Fingerprint className="mr-2 h-4 w-4" />
                 {loading ? 'Adding...' : 'Add Device'}
               </Button>

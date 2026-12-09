@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
 import { session } from '@/lib/auth/session';
 import { authenticateCredential, isWebAuthnSupported } from '@/lib/webauthn/client';
+import type { AppSession } from '@/lib/auth/session';
 
 interface BiometricLoginProps {
   onError: (error: string) => void;
@@ -37,13 +38,13 @@ export function BiometricLogin({ onError, onSuccess }: BiometricLoginProps) {
         throw new Error('Failed to get authentication options');
       }
 
-      const options = await optionsResponse.json();
+      const { options, challengeId } = await optionsResponse.json();
       const credential = await authenticateCredential(options);
 
       const authResponse = await fetch('/api/webauthn/authenticate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ credential }),
+        body: JSON.stringify({ credential, challengeId }),
       });
 
       if (!authResponse.ok) {
@@ -53,7 +54,7 @@ export function BiometricLogin({ onError, onSuccess }: BiometricLoginProps) {
 
       const result = await authResponse.json();
 
-      await session.signInWithPassword(result.user.email, result.user.id);
+      session.acceptSession(result as AppSession);
 
       onSuccess();
       navigate('/');

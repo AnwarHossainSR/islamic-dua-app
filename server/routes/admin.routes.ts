@@ -1,6 +1,6 @@
 import { requireAdmin, requireSuperAdmin } from '../authz';
-import { all, run } from '../db';
-import type { ApiRequest, Router } from '../http';
+import { all, one, run } from '../db';
+import { ApiError, type ApiRequest, type Router } from '../http';
 import { coerceBooleansAll, nowIso } from '../util';
 
 export function registerAdminRoutes(router: Router) {
@@ -16,7 +16,13 @@ export function registerAdminRoutes(router: Router) {
   // require admin.
   router.put('/admin/users/:userId/role', async (req: ApiRequest, params) => {
     const { role } = (req.body ?? {}) as { role?: string };
-    if (role === 'super_admin') {
+    if (!role || !['editor', 'admin', 'super_admin'].includes(role))
+      throw new ApiError(400, 'Invalid role');
+    const target = await one<{ role: string }>('SELECT role FROM admin_users WHERE user_id = ?', [
+      params.userId,
+    ]);
+    if (!target) throw new ApiError(404, 'Admin not found');
+    if (role === 'super_admin' || target.role === 'super_admin') {
       await requireSuperAdmin(req);
     } else {
       await requireAdmin(req);

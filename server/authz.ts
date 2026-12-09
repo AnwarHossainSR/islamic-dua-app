@@ -33,6 +33,20 @@ export async function requireSuperAdmin(req: ApiRequest): Promise<AuthUser> {
   return user;
 }
 
+export async function requirePermission(req: ApiRequest, permission: string): Promise<AuthUser> {
+  const user = requireUser(req);
+  const role = await getAdminRole(user.id);
+  if (role === 'super_admin') return user;
+  const granted =
+    role &&
+    (await one(
+      'SELECT 1 FROM role_permissions rp JOIN permissions p ON p.id = rp.permission_id WHERE rp.role = ? AND p.name = ?',
+      [role, permission]
+    ));
+  if (!granted) throw new ApiError(403, 'Permission required');
+  return user;
+}
+
 /**
  * Require the authenticated user to be the owner of `targetUserId`, or an admin.
  * Used to scope per-user data routes so callers can't read/modify others' data.

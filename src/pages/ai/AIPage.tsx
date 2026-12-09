@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { chatApi } from '@/api/ai/chat.api';
 import { ImprovedIslamicChat } from '@/components/ai/ImprovedIslamicChat';
-import { ENV } from '@/config/env';
+import { http } from '@/lib/api/http';
 import { session } from '@/lib/auth/session';
 
 interface ChatSession {
@@ -16,15 +16,17 @@ interface ChatSession {
 export default function AIPage() {
   const [sessions, setSessions] = useState<ChatSession[]>([]);
   const [loading, setLoading] = useState(true);
-  const hasOpenAIKey = !!ENV.OPENAI_API_KEY;
+  const [hasOpenAIKey, setHasOpenAIKey] = useState(false);
 
   useEffect(() => {
-    if (hasOpenAIKey) {
-      loadSessions();
-    } else {
-      setLoading(false);
-    }
-  }, [hasOpenAIKey]);
+    http
+      .get<{ available: boolean }>('/ai/status')
+      .then(({ available }) => {
+        setHasOpenAIKey(available);
+        return loadSessions();
+      })
+      .catch(() => setLoading(false));
+  }, []);
 
   const loadSessions = async () => {
     try {

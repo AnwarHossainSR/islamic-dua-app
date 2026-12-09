@@ -14,7 +14,7 @@ export default defineConfig({
     apiDevServer(),
     // Bundle analyzer - generates stats.html
     visualizer({
-      open: true,
+      open: false,
       gzipSize: true,
       brotliSize: true,
       filename: 'dist/stats.html',

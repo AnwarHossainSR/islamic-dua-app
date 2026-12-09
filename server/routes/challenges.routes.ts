@@ -1,6 +1,8 @@
-import { all, one, run } from '../db';
+import { all, one, run, getClient, batch } from '../db';
+import { requirePermission } from '../authz';
+import { completeProgress } from '../challenge-completion';
 import { ApiError, type ApiRequest, type RouteParams, type Router, requireUser } from '../http';
-import { coerceBooleans, coerceBooleansAll, nowMs, uuid } from '../util';
+import { coerceBooleans, coerceBooleansAll, uuid } from '../util';
 
 const CHALLENGE_BOOLS = ['is_active', 'is_featured'];
 const PROGRESS_BOOLS = ['daily_reminder_enabled'];
@@ -61,19 +63,43 @@ export function registerChallengeRoutes(router: Router) {
 
   router.post('/challenges/:challengeId/start', async (req: ApiRequest, params) => {
     const user = requireUser(req);
-    const id = uuid();
-    await run(
-      `INSERT INTO user_challenge_progress
-        (id, user_id, challenge_id, current_day, status, current_streak, started_at, created_at, updated_at)
-       VALUES (?, ?, ?, 1, 'active', 0, ?, ?, ?)`,
-      [id, user.id, params.challengeId, nowISO(), nowISO(), nowISO()]
-    );
-    await run(
-      'UPDATE challenge_templates SET total_participants = total_participants + 1 WHERE id = ?',
-      [params.challengeId]
-    );
-    const data = await one('SELECT * FROM user_challenge_progress WHERE id = ?', [id]);
-    return { data: coerceBooleans(data, PROGRESS_BOOLS), error: null };
+    const tx = await getClient().transaction('write');
+    try {
+      const challenge = (
+        await tx.execute({
+          sql: 'SELECT id FROM challenge_templates WHERE id = ? AND is_active = 1',
+          args: [params.challengeId],
+        })
+      ).rows[0];
+      if (!challenge) throw new ApiError(404, 'Challenge not found');
+      let data = (
+        await tx.execute({
+          sql: "SELECT * FROM user_challenge_progress WHERE user_id = ? AND challenge_id = ? AND status IN ('active', 'paused') LIMIT 1",
+          args: [user.id, params.challengeId],
+        })
+      ).rows[0];
+      if (!data) {
+        const id = uuid();
+        await tx.execute({
+          sql: 'INSERT INTO user_challenge_progress (id, user_id, challenge_id) VALUES (?, ?, ?)',
+          args: [id, user.id, params.challengeId],
+        });
+        await tx.execute({
+          sql: 'UPDATE challenge_templates SET total_participants = total_participants + 1 WHERE id = ?',
+          args: [params.challengeId],
+        });
+        data = (
+          await tx.execute({
+            sql: 'SELECT * FROM user_challenge_progress WHERE id = ?',
+            args: [id],
+          })
+        ).rows[0];
+      }
+      await tx.commit();
+      return { data: coerceBooleans(data, PROGRESS_BOOLS), error: null };
+    } finally {
+      tx.close();
+    }
   });
 
   router.get('/challenges/progress/:progressId', async (req: ApiRequest, params) => {
@@ -101,15 +127,18 @@ export function registerChallengeRoutes(router: Router) {
   router.post('/challenges/progress/:progressId/restart', async (req: ApiRequest, params) => {
     const user = requireUser(req);
     await assertOwnsProgress(user.id, params.progressId);
-    await run(
-      `UPDATE user_challenge_progress SET
+    await batch([
+      {
+        sql: `UPDATE user_challenge_progress SET
         current_day = 1, status = 'active', current_streak = 0, longest_streak = 0,
         total_completed_days = 0, missed_days = 0, completed_at = NULL, paused_at = NULL,
-        last_completed_at = NULL, updated_at = ? WHERE id = ?`,
-      [nowISO(), params.progressId]
-    );
-    await run('DELETE FROM user_challenge_daily_logs WHERE user_progress_id = ?', [
-      params.progressId,
+        last_completed_at = NULL, started_at = ?, updated_at = ? WHERE id = ?`,
+        args: [nowISO(), nowISO(), params.progressId],
+      },
+      {
+        sql: 'DELETE FROM user_challenge_daily_logs WHERE user_progress_id = ?',
+        args: [params.progressId],
+      },
     ]);
     // Note: restarting is not a completion — challenge_templates.total_completions
     // is only incremented in the daily-complete flow.
@@ -117,7 +146,7 @@ export function registerChallengeRoutes(router: Router) {
   });
 
   router.post('/challenges', async (req: ApiRequest) => {
-    requireUser(req);
+    await requirePermission(req, 'challenges.manage');
     const d = (req.body ?? {}) as Record<string, unknown>;
     const id = uuid();
     const cols = [
@@ -167,7 +196,7 @@ export function registerChallengeRoutes(router: Router) {
   });
 
   router.put('/challenges/:id', async (req: ApiRequest, params) => {
-    requireUser(req);
+    await requirePermission(req, 'challenges.manage');
     const d = (req.body ?? {}) as Record<string, unknown>;
     const cols = [
       'title_bn',
@@ -215,129 +244,14 @@ export function registerChallengeRoutes(router: Router) {
   });
 
   router.delete('/challenges/:id', async (req: ApiRequest, params) => {
-    requireUser(req);
+    await requirePermission(req, 'challenges.manage');
     await run('DELETE FROM challenge_templates WHERE id = ?', [params.id]);
     return { success: true };
   });
 
   // Complete (or update) a daily log and recompute progress.
   router.post('/challenges/progress/:progressId/complete', async (req: ApiRequest, params) => {
-    const user = requireUser(req);
-    const b = (req.body ?? {}) as {
-      challengeId?: string;
-      dayNumber?: number;
-      countCompleted?: number;
-      targetCount?: number;
-      notes?: string;
-      mood?: string;
-    };
-    const progressId = params.progressId;
-    await assertOwnsProgress(user.id, progressId);
-    const dayNumber = Number(b.dayNumber);
-    const countCompleted = Number(b.countCompleted);
-    const targetCount = Number(b.targetCount);
-    const isCompleted = countCompleted >= targetCount;
-
-    const now = new Date();
-    const bdTime = new Date(now.toLocaleString('en-US', { timeZone: 'Asia/Dhaka' }));
-    const completionDate = bdTime.toLocaleDateString('en-CA');
-
-    const existingLog = await one<{ id: string }>(
-      'SELECT id FROM user_challenge_daily_logs WHERE user_progress_id = ? AND day_number = ?',
-      [progressId, dayNumber]
-    );
-
-    if (existingLog) {
-      await run(
-        `UPDATE user_challenge_daily_logs SET
-          count_completed = ?, target_count = ?, is_completed = ?, completed_at = ?, notes = ?, mood = ?
-         WHERE id = ?`,
-        [
-          countCompleted,
-          targetCount,
-          isCompleted ? 1 : 0,
-          isCompleted ? nowMs() : null,
-          b.notes ?? null,
-          b.mood ?? null,
-          existingLog.id,
-        ]
-      );
-    } else {
-      await run(
-        `INSERT INTO user_challenge_daily_logs
-          (id, user_progress_id, user_id, challenge_id, day_number, completion_date,
-           count_completed, target_count, is_completed, completed_at, notes, mood, created_at)
-         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-        [
-          uuid(),
-          progressId,
-          user.id,
-          b.challengeId ?? null,
-          dayNumber,
-          completionDate,
-          countCompleted,
-          targetCount,
-          isCompleted ? 1 : 0,
-          isCompleted ? nowMs() : null,
-          b.notes ?? null,
-          b.mood ?? null,
-          nowMs(),
-        ]
-      );
-    }
-
-    const progress = await one<Record<string, unknown>>(
-      'SELECT * FROM user_challenge_progress WHERE id = ?',
-      [progressId]
-    );
-    if (!progress) return { error: 'Progress not found' };
-    const challenge = await one<{ total_days: number }>(
-      'SELECT total_days FROM challenge_templates WHERE id = ?',
-      [progress.challenge_id as string]
-    );
-
-    const newStreak = isCompleted ? Number(progress.current_streak || 0) + 1 : 0;
-    const newLongestStreak = Math.max(Number(progress.longest_streak || 0), newStreak);
-    const newTotalCompleted = Number(progress.total_completed_days || 0) + (isCompleted ? 1 : 0);
-    const newMissedDays = Number(progress.missed_days || 0) + (isCompleted ? 0 : 1);
-    const newCurrentDay = dayNumber + 1;
-    const totalDays = Number(challenge?.total_days || 21);
-    const isChallengeCompleted = newCurrentDay > totalDays && newTotalCompleted >= totalDays;
-
-    const sets = [
-      'current_day = ?',
-      'current_streak = ?',
-      'longest_streak = ?',
-      'total_completed_days = ?',
-      'missed_days = ?',
-    ];
-    const args: (string | number | null)[] = [
-      newCurrentDay,
-      newStreak,
-      newLongestStreak,
-      newTotalCompleted,
-      newMissedDays,
-    ];
-    if (isCompleted) {
-      sets.push('last_completed_at = ?');
-      args.push(nowMs());
-    }
-    if (isChallengeCompleted) {
-      sets.push("status = 'completed'", 'completed_at = ?');
-      args.push(nowMs());
-    }
-    sets.push('updated_at = ?');
-    args.push(nowISO(), progressId);
-    await run(`UPDATE user_challenge_progress SET ${sets.join(', ')} WHERE id = ?`, args);
-
-    if (b.challengeId) {
-      await run(
-        'UPDATE challenge_templates SET total_completions = total_completions + 1 WHERE id = ?',
-        [b.challengeId]
-      );
-    }
-
-    return { success: true, isCompleted, isChallengeCompleted, newStreak };
+    return completeProgress(req, params.progressId);
   });
 }
 

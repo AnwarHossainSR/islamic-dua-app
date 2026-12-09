@@ -1,12 +1,14 @@
-import OpenAI from 'openai';
-import { ENV } from '@/config/env';
+import type OpenAI from 'openai';
+import { http } from '@/lib/api/http';
 
-const openai = ENV.OPENAI_API_KEY
-  ? new OpenAI({
-      apiKey: ENV.OPENAI_API_KEY,
-      dangerouslyAllowBrowser: true,
-    })
-  : null;
+const openai = {
+  chat: {
+    completions: {
+      create: (body: OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming) =>
+        http.post<OpenAI.Chat.Completions.ChatCompletion>('/ai/completions', body),
+    },
+  },
+};
 
 export interface AIChatResponse {
   message: string;

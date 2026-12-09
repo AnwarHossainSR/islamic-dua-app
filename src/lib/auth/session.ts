@@ -46,6 +46,11 @@ function notify(user: AppUser | null): void {
 }
 
 export const session = {
+  acceptSession({ user, token }: AppSession): void {
+    setToken(token);
+    writeUser(user);
+    notify(user);
+  },
   getUser(): AppUser | null {
     return readUser();
   },
@@ -58,12 +63,16 @@ export const session = {
 
   async refresh(): Promise<AppUser | null> {
     const token = getToken();
-    if (!token) return null;
+    if (!token) {
+      writeUser(null);
+      return null;
+    }
     try {
       const { user } = await http.get<{ user: AppUser | null }>('/auth/session');
       // If sign-out happened while this refresh was in flight, the token is
       // gone — don't restore the user from a stale response.
-      if (!getToken()) return null;
+      if (getToken() !== token) return readUser();
+      if (!user) setToken(null);
       writeUser(user);
       notify(user);
       return user;

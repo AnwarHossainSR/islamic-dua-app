@@ -85,3 +85,20 @@ test('Vercel explicitly forwards nested API routes before SPA fallback', () => {
   });
   assert.equal(config.functions['api/index.ts'].includeFiles, 'server/schema.sql');
 });
+
+test('serverless entrypoint type-checks using the root Vercel TypeScript configuration', () => {
+  const root = resolve('.');
+  const file = ts.readConfigFile(join(root, 'tsconfig.json'), ts.sys.readFile);
+  const config = ts.parseJsonConfigFileContent(file.config, ts.sys, root);
+  const program = ts.createProgram([join(root, 'api', 'index.ts')], config.options);
+  const diagnostics = ts.getPreEmitDiagnostics(program);
+  assert.equal(
+    diagnostics.length,
+    0,
+    ts.formatDiagnostics(diagnostics, {
+      getCanonicalFileName: (name) => name,
+      getCurrentDirectory: () => root,
+      getNewLine: () => '\n',
+    })
+  );
+});

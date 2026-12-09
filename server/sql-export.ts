@@ -1,7 +1,7 @@
 import type { Client } from '@libsql/client';
 
 function identifier(value: string) {
-  return `"${value.replaceAll('"', '""')}"`;
+  return `"${value.replace(/"/g, '""')}"`;
 }
 function literal(value: unknown): string {
   if (value === null || value === undefined) return 'NULL';
@@ -10,7 +10,7 @@ function literal(value: unknown): string {
     return `X'${Buffer.from(value instanceof ArrayBuffer ? new Uint8Array(value) : value).toString('hex')}'`;
   const text = String(value);
   if (text.includes('\0')) return `CAST(X'${Buffer.from(text).toString('hex')}' AS TEXT)`;
-  return `'${text.replaceAll("'", "''")}'`;
+  return `'${text.replace(/'/g, "''")}'`;
 }
 
 /** Consistent, portable snapshot including schema, indexes and all persisted data. */

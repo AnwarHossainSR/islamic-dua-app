@@ -1,15 +1,15 @@
 import {
+  type AuthenticationResponseJSON,
   generateAuthenticationOptions,
   generateRegistrationOptions,
+  type RegistrationResponseJSON,
   verifyAuthenticationResponse,
   verifyRegistrationResponse,
-  type AuthenticationResponseJSON,
-  type RegistrationResponseJSON,
 } from '@simplewebauthn/server';
 import { signToken } from '../auth';
 import { all, one, run } from '../db';
 import { ApiError, type Router, requireUser } from '../http';
-import { uuid, nowIso } from '../util';
+import { nowIso, uuid } from '../util';
 
 function relyingParty() {
   if ((process.env.NODE_ENV === 'production' || process.env.VERCEL) && !process.env.WEBAUTHN_ORIGIN)

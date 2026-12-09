@@ -1,3 +1,4 @@
+import { startRegistration } from '@simplewebauthn/browser';
 import { Fingerprint, Monitor, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
@@ -6,7 +7,6 @@ import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { Label } from '@/components/ui/Label';
-import { startRegistration } from '@simplewebauthn/browser';
 import { http } from '@/lib/api/http';
 
 interface Credential {

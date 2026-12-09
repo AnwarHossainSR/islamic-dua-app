@@ -1,7 +1,7 @@
 import { requireAdmin } from '../authz';
-import { all, count, run, getClient } from '../db';
-import { exportSql } from '../sql-export';
+import { all, count, getClient, run } from '../db';
 import { ApiError, type ApiRequest, type Router, requireUser } from '../http';
+import { exportSql } from '../sql-export';
 import { coerceBooleansAll, nowIso, safeIdentifier } from '../util';
 
 export function registerSettingsRoutes(router: Router) {

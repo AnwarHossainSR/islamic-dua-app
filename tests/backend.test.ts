@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { execFileSync } from 'node:child_process';
 import { after, test } from 'node:test';
 
 process.env.DATABASE_URL = `file:${join(mkdtempSync(join(tmpdir(), 'idua-')), 'test.db').replaceAll('\\', '/')}`;

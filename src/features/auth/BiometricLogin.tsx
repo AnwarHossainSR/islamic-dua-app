@@ -2,9 +2,9 @@ import { Fingerprint } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
+import type { AppSession } from '@/lib/auth/session';
 import { session } from '@/lib/auth/session';
 import { authenticateCredential, isWebAuthnSupported } from '@/lib/webauthn/client';
-import type { AppSession } from '@/lib/auth/session';
 
 interface BiometricLoginProps {
   onError: (error: string) => void;

@@ -1,6 +1,6 @@
-import { all, one, run, getClient, batch } from '../db';
 import { requirePermission } from '../authz';
 import { completeProgress } from '../challenge-completion';
+import { all, batch, getClient, one, run } from '../db';
 import { ApiError, type ApiRequest, type RouteParams, type Router, requireUser } from '../http';
 import { coerceBooleans, coerceBooleansAll, uuid } from '../util';
 
